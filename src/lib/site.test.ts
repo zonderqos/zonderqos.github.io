@@ -293,6 +293,16 @@ test('GitHub API pagination, partial page failure, and rate limiting are handled
   assert.equal(paginatedResult.errorMessage, null);
 
   // 2. Partial pagination failure (page 1 succeeds, page 2 hits 403 rate limit)
+  const cacheWrites: string[] = [];
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: {
+      localStorage: {
+        getItem: () => null,
+        setItem: (_key: string, value: string) => cacheWrites.push(value),
+      },
+    },
+  });
   let partialCall = 0;
   const partialFailFetch: typeof fetch = async () => {
     partialCall += 1;
@@ -318,6 +328,9 @@ test('GitHub API pagination, partial page failure, and rate limiting are handled
   assert.equal(partialResult.pagesFetched, 1);
   assert.equal(partialResult.releases.length, 1);
   assert.ok(partialResult.errorMessage?.includes('Partial pagination warning'));
+  assert.equal(cacheWrites.length, 0, 'partial pagination must not overwrite the release cache');
+
+  Reflect.deleteProperty(globalThis, 'window');
 
   // 3. Complete rate limit failure on page 1
   const rateLimitFetch: typeof fetch = async () =>

@@ -802,13 +802,15 @@ export function VirtualMachinesSection(): React.ReactElement {
                     {detectedPackages.arm64IsoAsset?.name ?? 'ZonderqOS-arm64.iso'}
                   </span>
                   <Badge variant={detectedPackages.arm64IsoAsset ? 'implemented' : 'outline'}>
-                    {detectedPackages.arm64IsoAsset ? 'ARM64 Ready' : 'Not Published'}
+                    {detectedPackages.arm64IsoAsset ? 'ARM64 ISO Published' : 'Not Published'}
                   </Badge>
                 </div>
                 <p className="zq-text-secondary mt-2 text-xs">
-                  Official 64-bit ARM64 (aarch64) UEFI Limine bootable ISO for QEMU{' '}
-                  <code className="font-mono text-blue-300">aarch64 -M virt</code>, Apple Silicon
-                  MacBooks (UTM / QEMU), and ARM64 UEFI targets.
+                  Official 64-bit ARM64 (aarch64) UEFI Limine bootable ISO. The documented QEMU{' '}
+                  <code className="font-mono text-blue-300">aarch64 -M virt</code> recipe is
+                  experimental. Availability of this image does not confirm compatibility with every
+                  Apple Silicon Mac or ARM64 UEFI device; UTM and physical hardware remain
+                  experimental.
                 </p>
               </div>
               <div className="mt-4 pt-2">

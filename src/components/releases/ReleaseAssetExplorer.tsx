@@ -5,7 +5,12 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { formatArchitectureLabel } from '@/lib/releaseFormatters';
 import { cn } from '@/lib/utils';
-import type { AssetCategory, NormalizedRelease, NormalizedReleaseAsset } from '@/types/releases';
+import type {
+  AssetCategory,
+  IsoArchitecture,
+  NormalizedRelease,
+  NormalizedReleaseAsset,
+} from '@/types/releases';
 
 interface ReleaseAssetExplorerProps {
   releases: ReadonlyArray<NormalizedRelease>;
@@ -28,10 +33,13 @@ const CATEGORY_FILTERS: Array<'ALL' | AssetCategory> = [
   'Binary / Archive',
 ];
 
+const ARCHITECTURE_FILTERS: Array<'ALL' | IsoArchitecture> = ['ALL', 'x86_64', 'arm64'];
+
 export function ReleaseAssetExplorer({ releases }: ReleaseAssetExplorerProps): React.ReactElement {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedCategory, setSelectedCategory] = useState<'ALL' | AssetCategory>('ALL');
   const [selectedExtension, setSelectedExtension] = useState<string>('ALL');
+  const [selectedArchitecture, setSelectedArchitecture] = useState<'ALL' | IsoArchitecture>('ALL');
   const [copiedAssetId, setCopiedAssetId] = useState<number | null>(null);
 
   const allRows = useMemo<FlattenedAssetRow[]>(() => {
@@ -69,6 +77,9 @@ export function ReleaseAssetExplorer({ releases }: ReleaseAssetExplorerProps): R
       if (selectedExtension !== 'ALL' && row.asset.extension !== selectedExtension) {
         return false;
       }
+      if (selectedArchitecture !== 'ALL' && row.asset.architecture !== selectedArchitecture) {
+        return false;
+      }
       if (query) {
         const haystack =
           `${row.asset.name} ${row.tagName} ${row.releaseName} ${row.asset.category} ${row.asset.extension} ${row.asset.architecture ?? ''}`.toLowerCase();
@@ -76,7 +87,7 @@ export function ReleaseAssetExplorer({ releases }: ReleaseAssetExplorerProps): R
       }
       return true;
     });
-  }, [allRows, searchQuery, selectedCategory, selectedExtension]);
+  }, [allRows, searchQuery, selectedArchitecture, selectedCategory, selectedExtension]);
 
   const handleCopySha = async (assetId: number, sha: string) => {
     try {
@@ -132,6 +143,7 @@ export function ReleaseAssetExplorer({ releases }: ReleaseAssetExplorerProps): R
                   key={cat}
                   type="button"
                   onClick={() => setSelectedCategory(cat)}
+                  aria-pressed={isSelected}
                   className={cn(
                     'rounded-lg border px-2.5 py-1 font-mono text-[11px] font-semibold transition cursor-pointer',
                     isSelected
@@ -140,6 +152,31 @@ export function ReleaseAssetExplorer({ releases }: ReleaseAssetExplorerProps): R
                   )}
                 >
                   {cat === 'ALL' ? 'All Types' : cat}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="zq-text-muted font-mono text-xs">Architecture:</span>
+            {ARCHITECTURE_FILTERS.map((architecture) => {
+              const isSelected = selectedArchitecture === architecture;
+              return (
+                <button
+                  key={architecture}
+                  type="button"
+                  onClick={() => setSelectedArchitecture(architecture)}
+                  aria-pressed={isSelected}
+                  className={cn(
+                    'rounded-lg border px-2.5 py-1 font-mono text-[11px] font-semibold transition cursor-pointer',
+                    isSelected
+                      ? 'border-emerald-500 bg-emerald-500/20 text-emerald-300'
+                      : 'zq-surface-elevated zq-text-secondary hover:border-emerald-500/40',
+                  )}
+                >
+                  {architecture === 'ALL'
+                    ? 'All Architectures'
+                    : formatArchitectureLabel(architecture)}
                 </button>
               );
             })}
@@ -155,6 +192,7 @@ export function ReleaseAssetExplorer({ releases }: ReleaseAssetExplorerProps): R
                     key={ext}
                     type="button"
                     onClick={() => setSelectedExtension(ext)}
+                    aria-pressed={isSelected}
                     className={cn(
                       'rounded-lg border px-2.5 py-1 font-mono text-[11px] font-semibold transition cursor-pointer',
                       isSelected

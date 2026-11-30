@@ -170,10 +170,10 @@ export const hostOsProfilesData: HostOsProfile[] = [
     name: 'macOS / MacBook (Apple Silicon & Intel)',
     shortName: 'macOS / MacBook',
     subtitle:
-      'Run ZonderqOS on Apple Silicon MacBooks (M1 / M2 / M3 / M4) with native ARM64 (ZonderqOS-arm64.iso) or x86_64 emulation (ZonderqOS-x86_64.iso) via QEMU or UTM, and on Intel MacBooks via HVF, VirtualBox, or VMware Fusion.',
+      'Use the ARM64 image with the documented experimental QEMU aarch64 virt recipe, or try UTM on Apple Silicon as an experimental configuration. Intel Macs can use the x86_64 image with QEMU; VirtualBox and VMware remain experimental targets.',
     badge: 'Apple Silicon M1–M4 & Intel Mac',
     architectureNote:
-      'DUAL-ARCHITECTURE SUPPORT FOR MACBOOK: Apple Silicon MacBooks (M1/M2/M3/M4) can download ZonderqOS-arm64.iso for ARM64 QEMU/UTM (qemu-system-aarch64 -M virt) OR run ZonderqOS-x86_64.iso using x86_64 emulation (QEMU -accel tcg or UTM "Emulate → x86_64"). Intel MacBooks should use ZonderqOS-x86_64.iso with native virtualization (-accel hvf, VirtualBox, or VMware Fusion).',
+      'IMAGE AVAILABILITY IS NOT A HARDWARE COMPATIBILITY CLAIM: the qemu-system-aarch64 -M virt recipe, UTM on Apple Silicon, x86_64 emulation, VirtualBox, VMware Fusion, and physical Mac hardware are experimental configurations unless a release note explicitly records a successful project test.',
     sha256VerifyCmd: 'shasum -a 256 ZonderqOS-arm64.iso ZonderqOS-x86_64.iso',
     diskPrepTitle: 'macOS Native ZONDERQDATA Disk Image Creation (hdiutil MBRSPUD)',
     diskPrepSummary:
@@ -225,19 +225,19 @@ export const platformGuidesData: PlatformGuide[] = [
     summary:
       'Run ZonderqOS in Oracle VirtualBox using EFI firmware, 1 vCPU, 2048 MB RAM, and a pre-formatted FAT32 disk labeled ZONDERQDATA attached to the SATA (IntelAHCI) controller.',
     controllerRecommendation:
-      'Attach ZonderqOS.iso to an Optical Drive and your prepared ZONDERQDATA VDI (or VHD on Windows) to the SATA (IntelAHCI) controller. Do not use an empty unformatted disk created in the VirtualBox wizard.',
+      'Attach the downloaded x86_64 ISO to an Optical Drive and your prepared ZONDERQDATA VDI (or VHD on Windows) to the SATA (IntelAHCI) controller. Do not use an empty unformatted disk created in the VirtualBox wizard.',
     freshBootLimineNotice:
       'When booting with a blank formatted ZONDERQDATA VDI/VHD (where /boot/slot_a/ZonderqOS.elf has not been copied onto the disk yet), press Down Arrow in the Limine boot menu and select "/ZonderqOS Recovery ISO" (Entry 3).',
     stepsByHost: {
       linux: [
         {
           stepNumber: 1,
-          title: 'Download ZonderqOS.iso & install VirtualBox on your Linux distribution',
+          title: 'Download the x86_64 ISO & install VirtualBox on your Linux distribution',
           description:
-            'Download ZonderqOS.iso from the Downloads section above, verify its SHA-256 checksum, and install Oracle VirtualBox plus disk tools (fdisk/sfdisk and dosfstools):',
+            'Download ZonderqOS-x86_64.iso from the current release above, verify its SHA-256 checksum shown there, and install Oracle VirtualBox plus disk tools (fdisk/sfdisk and dosfstools):',
           shellLabel: 'bash (Linux)',
           commands: [
-            'sha256sum ZonderqOS.iso',
+            'sha256sum ZonderqOS-x86_64.iso',
             '# Ubuntu / Debian: sudo apt install -y virtualbox fdisk dosfstools',
             '# Arch Linux:      sudo pacman -S --needed virtualbox virtualbox-host-modules-arch util-linux dosfstools',
             '# Fedora:          sudo dnf install -y VirtualBox util-linux dosfstools',
@@ -283,14 +283,11 @@ export const platformGuidesData: PlatformGuide[] = [
       windows: [
         {
           stepNumber: 1,
-          title: 'Verify ZonderqOS.iso SHA-256 in Windows PowerShell',
+          title: 'Verify the x86_64 ISO SHA-256 in Windows PowerShell',
           description:
-            'Open PowerShell in the folder containing your downloaded ZonderqOS.iso and verify the SHA-256 hash:',
+            'Open PowerShell in the folder containing your downloaded ZonderqOS-x86_64.iso and compare its SHA-256 hash with the live release metadata above:',
           shellLabel: 'PowerShell',
-          commands: [
-            'Get-FileHash .\\ZonderqOS.iso -Algorithm SHA256',
-            '# Expected for v1.0.0-alfa: 4507333C4083CAF26DD869B8275390CE3C72D3C70CC4838AD1350EF1C36E9FC8',
-          ],
+          commands: ['Get-FileHash .\\ZonderqOS-x86_64.iso -Algorithm SHA256'],
         },
         {
           stepNumber: 2,
@@ -483,7 +480,7 @@ export const platformGuidesData: PlatformGuide[] = [
     officialToolUrl: 'https://www.qemu.org/download/',
     officialToolLabel: 'QEMU & UTM Downloads',
     summary:
-      'QEMU x86_64 (q35 + ICH9 AHCI + qemu-xhci USB mouse) is the primary reference platform verified across 85 automated Python QMP suites — and is also the recommended way to run ZonderqOS on Apple Silicon MacBooks (M1–M4 via TCG / UTM) and Linux/Windows hosts.',
+      'QEMU x86_64 (q35 + ICH9 AHCI + qemu-xhci USB mouse) is the primary reference platform verified by the project automated test suite. QEMU aarch64 uses a separate experimental configuration; Apple Silicon through UTM or cross-architecture emulation is not covered by the x86_64 verification claim.',
     controllerRecommendation:
       'Uses -M q35 -cpu Nehalem -smp 1 -m 2048M -vga std with an ich9-ahci SATA controller for zonderqdata.img and qemu-xhci for USB pointer input.',
     freshBootLimineNotice:
@@ -527,7 +524,7 @@ export const platformGuidesData: PlatformGuide[] = [
           stepNumber: 3,
           title: 'Launch ZonderqOS in QEMU (x86_64 or ARM64) with AHCI/VirtIO & UEFI',
           description:
-            'Boot ZonderqOS-x86_64.iso using the repository-tested q35 flags (replace -accel tcg with -accel kvm on x86_64 Linux with /dev/kvm), or boot ZonderqOS-arm64.iso with qemu-system-aarch64 + AAVMF UEFI firmware:',
+            'Boot ZonderqOS-x86_64.iso using the repository-tested q35 flags (replace -accel tcg with -accel kvm on x86_64 Linux with /dev/kvm). The separate qemu-system-aarch64 + AAVMF recipe is experimental and should not be read as validation of arbitrary ARM64 hardware:',
           shellLabel: 'bash (Linux)',
           commands: [
             '# Option A — x86_64 ISO (ZonderqOS-x86_64.iso):',

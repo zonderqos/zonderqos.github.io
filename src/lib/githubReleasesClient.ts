@@ -153,11 +153,16 @@ export async function fetchAllGitHubReleasesPaginated(options?: {
     const releases = normalizeGitHubReleases(allRawReleases);
     const fetchedAt = new Date().toISOString();
 
-    writeReleasesCache({
-      fetchedAt,
-      releases,
-      pagesFetched,
-    });
+    // Never replace a complete cache with a truncated result. A later page can fail
+    // independently (most commonly because of a transient rate limit), and caching
+    // that partial list would make older releases disappear until the next refresh.
+    if (!partialError) {
+      writeReleasesCache({
+        fetchedAt,
+        releases,
+        pagesFetched,
+      });
+    }
 
     return {
       releases,
