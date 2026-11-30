@@ -5,7 +5,7 @@ export const GITHUB_RELEASES_API_URL =
   'https://api.github.com/repos/dwierzbicki11/ZOnderqOS/releases';
 export const SNAPSHOTS_JSON_URL = '/data/download-snapshots.json';
 
-const CACHE_STORAGE_KEY = 'zonderqos-github-releases-cache-v2';
+const CACHE_STORAGE_KEY = 'zonderqos-github-releases-cache-v3';
 export const DEFAULT_CACHE_TTL_MS = 3 * 60 * 1000; // 3 minutes automatic cache freshness
 
 export interface CachedReleasesPayload {

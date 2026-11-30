@@ -3,6 +3,7 @@ import { Check, Copy, Disc, Download, FileArchive, FileCheck2, Filter, Search } 
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { formatArchitectureLabel } from '@/lib/releaseFormatters';
 import { cn } from '@/lib/utils';
 import type { AssetCategory, NormalizedRelease, NormalizedReleaseAsset } from '@/types/releases';
 
@@ -70,7 +71,7 @@ export function ReleaseAssetExplorer({ releases }: ReleaseAssetExplorerProps): R
       }
       if (query) {
         const haystack =
-          `${row.asset.name} ${row.tagName} ${row.releaseName} ${row.asset.category} ${row.asset.extension}`.toLowerCase();
+          `${row.asset.name} ${row.tagName} ${row.releaseName} ${row.asset.category} ${row.asset.extension} ${row.asset.architecture ?? ''}`.toLowerCase();
         return haystack.includes(query);
       }
       return true;
@@ -200,12 +201,19 @@ export function ReleaseAssetExplorer({ releases }: ReleaseAssetExplorerProps): R
                     </div>
                   </td>
                   <td className="px-4 py-4">
-                    <Badge
-                      variant={asset.isIso ? 'implemented' : 'default'}
-                      className="font-mono text-[11px]"
-                    >
-                      {asset.category}
-                    </Badge>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge
+                        variant={asset.isIso ? 'implemented' : 'default'}
+                        className="font-mono text-[11px]"
+                      >
+                        {asset.category}
+                      </Badge>
+                      {asset.architecture && (
+                        <Badge variant="outline" className="font-mono text-[10px]">
+                          {formatArchitectureLabel(asset.architecture)}
+                        </Badge>
+                      )}
+                    </div>
                   </td>
                   <td className="zq-text-secondary px-4 py-4 font-mono">
                     <div>{asset.sizeFormatted.combined}</div>

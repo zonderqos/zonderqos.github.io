@@ -16,6 +16,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
+import { formatArchitectureLabel } from '@/lib/releaseFormatters';
 import type { ReleaseDashboardStats } from '@/types/releases';
 
 interface ReleaseStatsOverviewProps {
@@ -161,27 +162,42 @@ export function ReleaseStatsOverview({ stats }: ReleaseStatsOverviewProps): Reac
                   </div>
                   <div className="zq-surface-elevated rounded-xl p-3">
                     <div className="zq-text-muted font-mono text-[11px] uppercase">
-                      Primary ISO Size
+                      {stats.mostDownloadedRelease.release.isoAssets.length > 1
+                        ? 'Available ISO Sizes'
+                        : 'Primary ISO Size'}
                     </div>
-                    <div className="zq-text-primary mt-1 font-mono text-sm font-bold">
-                      {stats.mostDownloadedRelease.release.primaryIsoAsset?.sizeFormatted
-                        .combined ?? 'N/A'}
+                    <div className="zq-text-primary mt-1 space-y-0.5 font-mono text-xs font-bold">
+                      {stats.mostDownloadedRelease.release.isoAssets.length > 0 ? (
+                        stats.mostDownloadedRelease.release.isoAssets.map((iso) => (
+                          <div key={iso.id}>
+                            {stats.mostDownloadedRelease!.release.isoAssets.length > 1 &&
+                              iso.architecture && (
+                                <span className="text-[#3B82F6]">
+                                  {formatArchitectureLabel(iso.architecture)}:{' '}
+                                </span>
+                              )}
+                            <span>{iso.sizeFormatted.combined}</span>
+                          </div>
+                        ))
+                      ) : (
+                        <span>N/A</span>
+                      )}
                     </div>
                   </div>
                 </div>
               </div>
 
               <div className="mt-5 flex flex-wrap items-center gap-2.5 border-t border-slate-500/15 pt-4">
-                {stats.mostDownloadedRelease.release.primaryIsoAsset && (
-                  <Button
-                    href={stats.mostDownloadedRelease.release.primaryIsoAsset.browserDownloadUrl}
-                    variant="primary"
-                    size="sm"
-                  >
+                {stats.mostDownloadedRelease.release.isoAssets.map((iso) => (
+                  <Button key={iso.id} href={iso.browserDownloadUrl} variant="primary" size="sm">
                     <Download className="h-3.5 w-3.5" />
-                    <span>Download {stats.mostDownloadedRelease.release.primaryIsoAsset.name}</span>
+                    <span>
+                      Download{' '}
+                      {iso.architecture ? `${formatArchitectureLabel(iso.architecture)} ` : ''}
+                      ISO
+                    </span>
                   </Button>
-                )}
+                ))}
                 <Button
                   href={stats.mostDownloadedRelease.release.htmlUrl}
                   target="_blank"
@@ -221,7 +237,7 @@ export function ReleaseStatsOverview({ stats }: ReleaseStatsOverviewProps): Reac
                 return (
                   <div key={v.releaseId} className="zq-surface-elevated rounded-xl p-3.5">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="zq-text-primary font-bold">{v.releaseName}</span>
                         <Badge variant="outline" className="font-mono text-[10px]">
                           {v.tagName}
@@ -229,6 +245,11 @@ export function ReleaseStatsOverview({ stats }: ReleaseStatsOverviewProps): Reac
                         <Badge variant="completed" className="font-mono text-[10px]">
                           {v.channel}
                         </Badge>
+                        {v.architectures.map((arch) => (
+                          <Badge key={arch} variant="default" className="font-mono text-[10px]">
+                            {formatArchitectureLabel(arch)}
+                          </Badge>
+                        ))}
                       </div>
                       <div className="flex items-center gap-3 font-mono">
                         <span className="font-bold text-[#3B82F6]">
@@ -253,8 +274,9 @@ export function ReleaseStatsOverview({ stats }: ReleaseStatsOverviewProps): Reac
 
                     <div className="zq-text-muted mt-2 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
                       <span>
-                        Asset: {v.primaryIsoName ?? 'No ISO'} ({v.primaryIsoSize ?? 'No binary ISO'}
-                        )
+                        {v.isoAssetNames.length > 1
+                          ? `ISOs: ${v.isoAssetNames.join(', ')} (x86_64: ${v.x64IsoDownloads.toLocaleString('en-US')} • ARM64: ${v.arm64IsoDownloads.toLocaleString('en-US')})`
+                          : `Asset: ${v.primaryIsoName ?? 'No ISO'} (${v.primaryIsoSize ?? 'No binary ISO'})`}
                       </span>
                       <span>
                         GitHub Prerelease Flag:{' '}

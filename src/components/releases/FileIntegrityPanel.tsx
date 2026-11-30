@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Check, Copy, FileCheck2, Info, ShieldCheck, Terminal } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
+import { formatArchitectureLabel } from '@/lib/releaseFormatters';
 import type { NormalizedRelease } from '@/types/releases';
 
 interface FileIntegrityPanelProps {
@@ -21,10 +22,18 @@ export function FileIntegrityPanel({ releases }: FileIntegrityPanelProps): React
   );
 
   const hasAnySignedRelease = isoEntries.some((e) => e.hasSignedSignatureAsset);
-  const sampleFilename = isoEntries[0]?.asset.name ?? 'ZonderqOS.iso';
+  const latestIsoFilenames = Array.from(
+    new Set(
+      (releases.find((r) => r.isoAssets.length > 0)?.isoAssets ?? []).map((asset) => asset.name),
+    ),
+  );
+  const sampleFilenames =
+    latestIsoFilenames.length > 0 ? latestIsoFilenames : ['ZonderqOS-x86_64.iso'];
 
-  const linuxCommand = `sha256sum ${sampleFilename}`;
-  const windowsCommand = `Get-FileHash .\\${sampleFilename} -Algorithm SHA256`;
+  const linuxCommand = sampleFilenames.map((name) => `sha256sum ${name}`).join('\n');
+  const windowsCommand = sampleFilenames
+    .map((name) => `Get-FileHash .\\${name} -Algorithm SHA256`)
+    .join('\n');
 
   const copyText = async (key: string, text: string) => {
     try {
@@ -73,6 +82,11 @@ export function FileIntegrityPanel({ releases }: FileIntegrityPanelProps): React
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="zq-text-primary font-mono text-sm font-bold">{asset.name}</span>
+                  {asset.architecture && (
+                    <Badge variant="implemented" className="font-mono text-[10px]">
+                      {formatArchitectureLabel(asset.architecture)}
+                    </Badge>
+                  )}
                   <Badge variant="outline" className="font-mono text-[10px]">
                     {releaseName} ({tagName})
                   </Badge>

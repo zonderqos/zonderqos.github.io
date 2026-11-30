@@ -37,6 +37,7 @@ import {
 } from '@/data/installationGuide';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { useReleases } from '@/hooks/useReleases';
+import { formatArchitectureLabel } from '@/lib/releaseFormatters';
 import { cn } from '@/lib/utils';
 import { detectVmPackageAssets } from '@/lib/vmAssetDetector';
 import type {
@@ -275,23 +276,32 @@ export function VirtualMachinesSection(): React.ReactElement {
               </p>
             </div>
 
-            {/* Live ISO Quick Download Pill */}
-            {detectedPackages.isoAsset && (
-              <div className="flex items-center gap-2.5 rounded-2xl border border-emerald-500/35 bg-emerald-500/10 px-3.5 py-2">
-                <Disc className="h-4 w-4 text-emerald-400" />
+            {/* Live ISO Quick Download Pill (x86_64 + ARM64) */}
+            {detectedPackages.allIsoAssets.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2.5 rounded-2xl border border-emerald-500/35 bg-emerald-500/10 px-3.5 py-2">
+                <Disc className="h-4 w-4 shrink-0 text-emerald-400" />
                 <div className="font-mono text-xs">
-                  <span className="text-slate-300">Active ISO:</span>{' '}
-                  <strong className="text-emerald-300">{detectedPackages.isoAsset.name}</strong> (
-                  {detectedPackages.isoAsset.sizeFormatted.mb})
+                  <span className="text-slate-300">Active ISOs:</span>{' '}
+                  <strong className="text-emerald-300">
+                    {detectedPackages.allIsoAssets
+                      .map(
+                        (iso) =>
+                          `${formatArchitectureLabel(iso.architecture)} (${iso.sizeFormatted.mb})`,
+                      )
+                      .join(' • ')}
+                  </strong>
                 </div>
-                <Button
-                  href={detectedPackages.isoAsset.browserDownloadUrl}
-                  variant="primary"
-                  size="sm"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  <span>Download ISO</span>
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  {detectedPackages.allIsoAssets.map((iso) => (
+                    <Button key={iso.id} href={iso.browserDownloadUrl} variant="primary" size="sm">
+                      <Download className="h-3.5 w-3.5" />
+                      <span>
+                        {iso.architecture ? `${formatArchitectureLabel(iso.architecture)} ` : ''}
+                        ISO
+                      </span>
+                    </Button>
+                  ))}
+                </div>
               </div>
             )}
           </div>
@@ -606,7 +616,7 @@ export function VirtualMachinesSection(): React.ReactElement {
                       Host: {activeHostProfile.name}
                     </Badge>
                     <Badge variant="outline" className="font-mono text-xs">
-                      x86_64 • UEFI GOP 1366×768×32 • FAT32 ZONDERQDATA
+                      x86_64 &amp; ARM64 • UEFI GOP 1366×768×32 • FAT32 ZONDERQDATA
                     </Badge>
                   </div>
                   <h4 className="zq-text-primary mt-3 text-2xl font-extrabold sm:text-3xl">
@@ -618,16 +628,12 @@ export function VirtualMachinesSection(): React.ReactElement {
                 </div>
 
                 <div className="flex shrink-0 flex-wrap items-center gap-3">
-                  {detectedPackages.isoAsset && (
-                    <Button
-                      href={detectedPackages.isoAsset.browserDownloadUrl}
-                      variant="primary"
-                      size="md"
-                    >
+                  {detectedPackages.allIsoAssets.map((iso) => (
+                    <Button key={iso.id} href={iso.browserDownloadUrl} variant="primary" size="md">
                       <Download className="h-4 w-4" />
-                      <span>Download {detectedPackages.isoAsset.name}</span>
+                      <span>Download {iso.name}</span>
                     </Button>
-                  )}
+                  ))}
                   <Button
                     href={activeGuide.officialToolUrl}
                     target="_blank"
@@ -750,46 +756,83 @@ export function VirtualMachinesSection(): React.ReactElement {
             never as fake or broken links.
           </p>
 
-          <div className="mt-6 grid gap-4 md:grid-cols-3">
-            {/* 1. Official Bootable ISO */}
+          <div className="mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            {/* 1. Official Bootable x86_64 ISO */}
             <div className="zq-surface-elevated flex flex-col justify-between rounded-2xl p-4">
               <div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono text-xs font-bold text-white">
-                    {detectedPackages.isoAsset?.name ?? 'ZonderqOS-Alpha-ISO.iso'}
+                    {detectedPackages.x64IsoAsset?.name ?? 'ZonderqOS-x86_64.iso'}
                   </span>
-                  <Badge variant={detectedPackages.isoAsset ? 'implemented' : 'outline'}>
-                    {detectedPackages.isoAsset ? 'Available Now' : 'Not Published'}
+                  <Badge variant={detectedPackages.x64IsoAsset ? 'implemented' : 'outline'}>
+                    {detectedPackages.x64IsoAsset ? 'x86_64 Ready' : 'Not Published'}
                   </Badge>
                 </div>
                 <p className="zq-text-secondary mt-2 text-xs">
-                  Official hybrid UEFI/BIOS Limine bootable ISO image for QEMU/KVM/UTM, VirtualBox,
-                  VMware, and physical USB drives.
+                  Official 64-bit x86_64 hybrid UEFI/BIOS Limine bootable ISO for Intel/AMD PCs,
+                  QEMU/KVM, VirtualBox, VMware, and physical USB drives.
                 </p>
               </div>
               <div className="mt-4 pt-2">
-                {detectedPackages.isoAsset ? (
+                {detectedPackages.x64IsoAsset ? (
                   <Button
-                    href={detectedPackages.isoAsset.browserDownloadUrl}
+                    href={detectedPackages.x64IsoAsset.browserDownloadUrl}
                     variant="primary"
                     size="sm"
                     className="w-full"
                   >
                     <Download className="h-3.5 w-3.5" />
                     <span>
-                      Download {detectedPackages.isoAsset.name} (
-                      {detectedPackages.isoAsset.sizeFormatted.mb})
+                      Download x86_64 ISO ({detectedPackages.x64IsoAsset.sizeFormatted.mb})
                     </span>
                   </Button>
                 ) : (
                   <span className="zq-text-muted block font-mono text-xs">
-                    Awaiting release asset publication
+                    Awaiting x86_64 ISO asset
                   </span>
                 )}
               </div>
             </div>
 
-            {/* 2. Preconfigured VirtualBox Package */}
+            {/* 2. Official Bootable ARM64 ISO */}
+            <div className="zq-surface-elevated flex flex-col justify-between rounded-2xl p-4">
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-xs font-bold text-white">
+                    {detectedPackages.arm64IsoAsset?.name ?? 'ZonderqOS-arm64.iso'}
+                  </span>
+                  <Badge variant={detectedPackages.arm64IsoAsset ? 'implemented' : 'outline'}>
+                    {detectedPackages.arm64IsoAsset ? 'ARM64 Ready' : 'Not Published'}
+                  </Badge>
+                </div>
+                <p className="zq-text-secondary mt-2 text-xs">
+                  Official 64-bit ARM64 (aarch64) UEFI Limine bootable ISO for QEMU{' '}
+                  <code className="font-mono text-blue-300">aarch64 -M virt</code>, Apple Silicon
+                  MacBooks (UTM / QEMU), and ARM64 UEFI targets.
+                </p>
+              </div>
+              <div className="mt-4 pt-2">
+                {detectedPackages.arm64IsoAsset ? (
+                  <Button
+                    href={detectedPackages.arm64IsoAsset.browserDownloadUrl}
+                    variant="primary"
+                    size="sm"
+                    className="w-full"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    <span>
+                      Download ARM64 ISO ({detectedPackages.arm64IsoAsset.sizeFormatted.mb})
+                    </span>
+                  </Button>
+                ) : (
+                  <span className="zq-text-muted block font-mono text-xs">
+                    Awaiting ARM64 ISO asset
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* 3. Preconfigured VirtualBox Package */}
             <div className="zq-surface-elevated flex flex-col justify-between rounded-2xl p-4">
               <div>
                 <div className="flex items-center justify-between gap-2">

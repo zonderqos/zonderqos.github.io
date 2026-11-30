@@ -271,16 +271,17 @@ export function DevelopmentSection(): React.ReactElement {
                       <span className="text-emerald-300">
                         ISO Downloads: <strong>{rel.totalIsoDownloads}</strong>
                       </span>
-                      <div className="flex items-center gap-2">
-                        {rel.primaryIsoAsset && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        {rel.isoAssets.map((iso) => (
                           <a
-                            href={rel.primaryIsoAsset.browserDownloadUrl}
+                            key={iso.id}
+                            href={iso.browserDownloadUrl}
                             className="inline-flex items-center gap-1 text-blue-300 hover:underline"
                           >
                             <Download className="h-3 w-3" />
-                            <span>{rel.primaryIsoAsset.name}</span>
+                            <span>{iso.name}</span>
                           </a>
-                        )}
+                        ))}
                         <a
                           href={rel.htmlUrl}
                           target="_blank"

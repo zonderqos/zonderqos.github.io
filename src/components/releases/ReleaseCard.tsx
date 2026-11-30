@@ -20,7 +20,11 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
-import { parseAndSanitizeReleaseNotes } from '@/lib/releaseFormatters';
+import {
+  formatArchitectureLabel,
+  formatSupportedArchitectures,
+  parseAndSanitizeReleaseNotes,
+} from '@/lib/releaseFormatters';
 import type { NormalizedRelease } from '@/types/releases';
 
 interface ReleaseCardProps {
@@ -36,20 +40,20 @@ export function ReleaseCard({
 }: ReleaseCardProps): React.ReactElement {
   const reducedMotion = useReducedMotion();
   const [isDetailsExpanded, setIsDetailsExpanded] = useState<boolean>(defaultExpanded);
-  const [copiedSha, setCopiedSha] = useState<boolean>(false);
+  const [copiedAssetId, setCopiedAssetId] = useState<number | null>(null);
 
   const parsedSections = useMemo(
     () => parseAndSanitizeReleaseNotes(release.bodyMarkdown),
     [release.bodyMarkdown],
   );
 
-  const primaryIso = release.primaryIsoAsset;
+  const isoAssetsWithSha = release.isoAssets.filter((asset) => Boolean(asset.sha256));
 
-  const handleCopySha = async (sha: string) => {
+  const handleCopySha = async (assetId: number, sha: string) => {
     try {
       await navigator.clipboard.writeText(sha);
-      setCopiedSha(true);
-      window.setTimeout(() => setCopiedSha(false), 1800);
+      setCopiedAssetId(assetId);
+      window.setTimeout(() => setCopiedAssetId(null), 1800);
     } catch {
       // Ignore clipboard restriction
     }
@@ -131,16 +135,17 @@ export function ReleaseCard({
             </div>
           </div>
 
-          {/* Primary Actions: Direct Download ISO (browser_download_url) + View Release */}
+          {/* Primary Actions: Direct Download ISOs (browser_download_url) for All Architectures + View Release */}
           <div className="flex flex-wrap items-center gap-3">
-            {primaryIso && (
-              <Button href={primaryIso.browserDownloadUrl} variant="primary" size="lg">
+            {release.isoAssets.map((iso) => (
+              <Button key={iso.id} href={iso.browserDownloadUrl} variant="primary" size="lg">
                 <Download className="h-4 w-4" />
                 <span>
-                  Download ISO ({primaryIso.name} • {primaryIso.sizeFormatted.mb})
+                  Download {iso.architecture ? `${formatArchitectureLabel(iso.architecture)} ` : ''}
+                  ISO ({iso.name} • {iso.sizeFormatted.mb})
                 </span>
               </Button>
-            )}
+            ))}
             <Button
               href={release.htmlUrl}
               target="_blank"
@@ -157,29 +162,53 @@ export function ReleaseCard({
         {/* Quick Telemetry Strip for This Release */}
         <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <div className="zq-surface-elevated rounded-xl p-3.5">
-            <div className="zq-text-muted font-mono text-[11px] uppercase">Target Architecture</div>
+            <div className="zq-text-muted font-mono text-[11px] uppercase">
+              Target Architectures
+            </div>
             <div className="zq-text-primary mt-1 font-mono text-sm font-bold">
-              x86_64 (UEFI GOP)
+              {formatSupportedArchitectures(release.supportedArchitectures)} (UEFI GOP)
             </div>
           </div>
 
           <div className="zq-surface-elevated rounded-xl p-3.5">
             <div className="zq-text-muted font-mono text-[11px] uppercase">
-              Bootable ISO File Name
+              Bootable ISO Image{release.isoAssets.length === 1 ? '' : 's'}
             </div>
-            <div className="zq-text-primary mt-1 flex items-center gap-1.5 font-mono text-sm font-bold">
-              <Disc className="h-4 w-4 text-[#3B82F6]" />
-              <span>{primaryIso ? primaryIso.name : 'No ISO asset attached'}</span>
-            </div>
+            {release.isoAssets.length === 0 ? (
+              <div className="zq-text-primary mt-1 flex items-center gap-1.5 font-mono text-sm font-bold">
+                <Disc className="h-4 w-4 text-[#3B82F6]" />
+                <span>No ISO asset attached</span>
+              </div>
+            ) : (
+              <div className="mt-1 space-y-1 font-mono text-xs font-bold">
+                {release.isoAssets.map((iso) => (
+                  <div key={iso.id} className="zq-text-primary flex items-center gap-1.5">
+                    <Disc className="h-3.5 w-3.5 shrink-0 text-[#3B82F6]" />
+                    <span className="truncate">{iso.name}</span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="zq-surface-elevated rounded-xl p-3.5">
             <div className="zq-text-muted font-mono text-[11px] uppercase">ISO Size (MB / MiB)</div>
-            <div className="zq-text-primary mt-1 font-mono text-sm font-bold">
-              {primaryIso
-                ? `${primaryIso.sizeFormatted.combined} (${primaryIso.sizeBytes.toLocaleString('en-US')} B)`
-                : 'N/A'}
-            </div>
+            {release.isoAssets.length === 0 ? (
+              <div className="zq-text-primary mt-1 font-mono text-sm font-bold">N/A</div>
+            ) : (
+              <div className="mt-1 space-y-1 font-mono text-xs font-bold">
+                {release.isoAssets.map((iso) => (
+                  <div key={iso.id} className="zq-text-primary">
+                    {release.isoAssets.length > 1 && iso.architecture && (
+                      <span className="text-[#3B82F6]">
+                        {formatArchitectureLabel(iso.architecture)}:{' '}
+                      </span>
+                    )}
+                    <span>{iso.sizeFormatted.combined}</span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="zq-surface-elevated rounded-xl p-3.5">
@@ -190,6 +219,16 @@ export function ReleaseCard({
               {release.totalIsoDownloads.toLocaleString('en-US')} download
               {release.totalIsoDownloads === 1 ? '' : 's'}
             </div>
+            {release.isoAssets.length > 1 && (
+              <div className="zq-text-muted mt-0.5 font-mono text-[11px]">
+                {release.isoAssets
+                  .map(
+                    (iso) =>
+                      `${formatArchitectureLabel(iso.architecture)}: ${iso.downloadCount.toLocaleString('en-US')}`,
+                  )
+                  .join(' • ')}
+              </div>
+            )}
           </div>
 
           <div className="zq-surface-elevated rounded-xl p-3.5">
@@ -208,7 +247,7 @@ export function ReleaseCard({
           <div className="flex flex-wrap items-center gap-2">
             <span className="zq-text-muted font-mono font-semibold">Supported Environments:</span>
             <Badge variant="implemented" className="font-mono text-[10px]">
-              QEMU/KVM (CI Verified)
+              QEMU/KVM (x86_64 &amp; ARM64)
             </Badge>
             <Badge variant="inDevelopment" className="font-mono text-[10px]">
               Physical UEFI USB
@@ -224,42 +263,54 @@ export function ReleaseCard({
             href="#virtual-machines"
             className="font-mono text-xs font-semibold text-[#3B82F6] hover:underline"
           >
-            Open Virtual Machines & USB Setup Guide →
+            Open Virtual Machines &amp; USB Setup Guide →
           </a>
         </div>
 
-        {/* SHA-256 Checksum Bar (from real GitHub API asset.digest) */}
-        {primaryIso && primaryIso.sha256 && (
-          <div className="mt-4 flex flex-col justify-between gap-3 rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3.5 sm:flex-row sm:items-center">
-            <div className="flex items-start gap-2.5 overflow-hidden">
-              <FileCheck2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
-              <div className="min-w-0">
-                <div className="font-mono text-xs font-semibold text-emerald-300">
-                  Official SHA-256 Digest ({primaryIso.name}):
+        {/* SHA-256 Checksum Bars (from real GitHub API asset.digest for every ISO) */}
+        {isoAssetsWithSha.length > 0 && (
+          <div className="mt-4 space-y-2.5">
+            {isoAssetsWithSha.map((iso) => (
+              <div
+                key={iso.id}
+                className="flex flex-col justify-between gap-3 rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3.5 sm:flex-row sm:items-center"
+              >
+                <div className="flex items-start gap-2.5 overflow-hidden">
+                  <FileCheck2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2 font-mono text-xs font-semibold text-emerald-300">
+                      <span>Official SHA-256 Digest ({iso.name}):</span>
+                      {iso.architecture && (
+                        <Badge variant="outline" className="font-mono text-[10px]">
+                          {formatArchitectureLabel(iso.architecture)}
+                        </Badge>
+                      )}
+                    </div>
+                    <code className="mt-0.5 block break-all font-mono text-xs text-slate-200">
+                      {iso.sha256}
+                    </code>
+                  </div>
                 </div>
-                <code className="mt-0.5 block break-all font-mono text-xs text-slate-200">
-                  {primaryIso.sha256}
-                </code>
+                <button
+                  type="button"
+                  onClick={() => handleCopySha(iso.id, iso.sha256!)}
+                  aria-label={`Copy SHA-256 checksum for ${iso.name}`}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-slate-900/85 px-3 py-1.5 font-mono text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/20 cursor-pointer"
+                >
+                  {copiedAssetId === iso.id ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-emerald-400" />
+                      <span>Copied SHA-256</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" />
+                      <span>Copy SHA-256</span>
+                    </>
+                  )}
+                </button>
               </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => handleCopySha(primaryIso.sha256!)}
-              aria-label={`Copy SHA-256 checksum for ${primaryIso.name}`}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-slate-900/85 px-3 py-1.5 font-mono text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/20 cursor-pointer"
-            >
-              {copiedSha ? (
-                <>
-                  <Check className="h-3.5 w-3.5 text-emerald-400" />
-                  <span>Copied SHA-256</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="h-3.5 w-3.5" />
-                  <span>Copy SHA-256</span>
-                </>
-              )}
-            </button>
+            ))}
           </div>
         )}
 
@@ -387,12 +438,19 @@ export function ReleaseCard({
                             <span className="font-mono text-xs font-bold text-white">
                               {asset.name}
                             </span>
-                            <Badge
-                              variant={asset.isIso ? 'implemented' : 'default'}
-                              className="font-mono text-[10px]"
-                            >
-                              {asset.category}
-                            </Badge>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {asset.architecture && (
+                                <Badge variant="outline" className="font-mono text-[10px]">
+                                  {formatArchitectureLabel(asset.architecture)}
+                                </Badge>
+                              )}
+                              <Badge
+                                variant={asset.isIso ? 'implemented' : 'default'}
+                                className="font-mono text-[10px]"
+                              >
+                                {asset.category}
+                              </Badge>
+                            </div>
                           </div>
 
                           <div className="zq-text-muted mt-2 grid grid-cols-2 gap-2 font-mono text-[11px]">

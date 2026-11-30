@@ -1,5 +1,7 @@
 export type ReleaseChannelClassification = 'Alpha' | 'Beta' | 'Release Candidate' | 'Stable';
 
+export type IsoArchitecture = 'x86_64' | 'arm64';
+
 export type AssetCategory =
   'Bootable ISO' | 'Checksum' | 'Signature' | 'Documentation' | 'Binary / Archive';
 
@@ -60,6 +62,7 @@ export interface NormalizedReleaseAsset {
   extension: string;
   category: AssetCategory;
   isIso: boolean;
+  architecture: IsoArchitecture | null;
   contentType: string;
   state: string;
   sizeBytes: number;
@@ -97,7 +100,10 @@ export interface NormalizedRelease {
   bodyMarkdown: string;
   assets: NormalizedReleaseAsset[];
   isoAssets: NormalizedReleaseAsset[];
+  x64IsoAsset: NormalizedReleaseAsset | null;
+  arm64IsoAsset: NormalizedReleaseAsset | null;
   primaryIsoAsset: NormalizedReleaseAsset | null;
+  supportedArchitectures: IsoArchitecture[];
   totalAssetDownloads: number;
   totalIsoDownloads: number;
   hasSignedSignatureAsset: boolean;
@@ -110,9 +116,13 @@ export interface VersionDownloadBreakdown {
   channel: ReleaseChannelClassification;
   isGitHubPrerelease: boolean;
   isoDownloads: number;
+  x64IsoDownloads: number;
+  arm64IsoDownloads: number;
   totalDownloads: number;
   sharePercentage: number;
   publishedAt: string;
+  architectures: IsoArchitecture[];
+  isoAssetNames: string[];
   primaryIsoName: string | null;
   primaryIsoSize: string | null;
 }

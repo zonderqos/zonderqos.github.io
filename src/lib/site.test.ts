@@ -8,8 +8,11 @@ import {
   classifyAssetType,
   classifyReleaseChannel,
   computeReleaseDashboardStats,
+  detectAssetArchitecture,
   extractSha256Digest,
+  formatArchitectureLabel,
   formatBytesDual,
+  formatSupportedArchitectures,
   normalizeGitHubReleases,
   parseAndSanitizeReleaseNotes,
 } from './releaseFormatters.ts';
@@ -415,8 +418,97 @@ test('Virtual Machines & Installation Guide data covers all 4 platforms, 3 host 
   const alphaReleases = normalizeGitHubReleases([REAL_ALPHA_RELEASE_PAYLOAD]);
   const detected = detectVmPackageAssets(alphaReleases[0].assets);
   assert.equal(detected.isoAsset?.name, 'ZonderqOS.iso');
+  assert.equal(detected.x64IsoAsset?.name, 'ZonderqOS.iso');
+  assert.equal(detected.arm64IsoAsset, null);
+  assert.equal(detected.allIsoAssets.length, 1);
   assert.equal(detected.virtualBoxAsset, null);
   assert.equal(detected.vmwareAsset, null);
+});
+
+test('Dual-architecture release (v2.0.0-alpha with ARM64 & x86_64 ISOs) normalizes both architectures properly', () => {
+  assert.equal(detectAssetArchitecture('ZonderqOS-x86_64.iso', true), 'x86_64');
+  assert.equal(detectAssetArchitecture('ZonderqOS-arm64.iso', true), 'arm64');
+  assert.equal(detectAssetArchitecture('ZonderqOS-aarch64.iso', true), 'arm64');
+  assert.equal(detectAssetArchitecture('ZonderqOS.iso', true), 'x86_64');
+  assert.equal(detectAssetArchitecture('README.md', false), null);
+  assert.equal(formatArchitectureLabel('x86_64'), 'x86_64');
+  assert.equal(formatArchitectureLabel('arm64'), 'ARM64');
+  assert.equal(formatSupportedArchitectures(['x86_64', 'arm64']), 'x86_64 & ARM64');
+
+  const dualArchPayload = {
+    id: 451529500,
+    html_url: 'https://github.com/dwierzbicki11/ZOnderqOS/releases/tag/v2.0.0-alpha',
+    tag_name: 'v2.0.0-alpha',
+    target_commitish: 'main',
+    name: 'v2.0.0-alpha',
+    draft: false,
+    prerelease: true,
+    created_at: '2026-11-30T18:04:16Z',
+    updated_at: '2026-11-30T18:04:16Z',
+    published_at: '2026-11-30T18:04:16Z',
+    author: REAL_ALPHA_RELEASE_PAYLOAD.author,
+    // Intentionally place ARM64 first alphabetically just like GitHub API does
+    assets: [
+      {
+        id: 8001,
+        name: 'ZonderqOS-arm64.iso',
+        content_type: 'application/x-iso9660-image',
+        state: 'uploaded',
+        size: 29528064,
+        digest: 'sha256:50c1e8d79acb6bc0ddc458072f60d9ebaf28b87a58ffcc2279e04bf70b8ec520',
+        download_count: 3,
+        created_at: '2026-11-30T18:04:16Z',
+        updated_at: '2026-11-30T18:04:16Z',
+        browser_download_url:
+          'https://github.com/dwierzbicki11/ZOnderqOS/releases/download/v2.0.0-alpha/ZonderqOS-arm64.iso',
+        uploader: { login: 'dwierzbicki11', html_url: 'https://github.com/dwierzbicki11' },
+      },
+      {
+        id: 8002,
+        name: 'ZonderqOS-x86_64.iso',
+        content_type: 'application/x-iso9660-image',
+        state: 'uploaded',
+        size: 30357504,
+        digest: 'sha256:232e734cca76f727a17a53ccd14bde267fc62ca47e473ef03d1e99254a141e64',
+        download_count: 7,
+        created_at: '2026-11-30T18:04:16Z',
+        updated_at: '2026-11-30T18:04:16Z',
+        browser_download_url:
+          'https://github.com/dwierzbicki11/ZOnderqOS/releases/download/v2.0.0-alpha/ZonderqOS-x86_64.iso',
+        uploader: { login: 'dwierzbicki11', html_url: 'https://github.com/dwierzbicki11' },
+      },
+    ],
+    tarball_url: 'https://api.github.com/repos/dwierzbicki11/ZOnderqOS/tarball/v2.0.0-alpha',
+    zipball_url: 'https://api.github.com/repos/dwierzbicki11/ZOnderqOS/zipball/v2.0.0-alpha',
+    body: 'ZonderqOS v2.0.0-alpha with dual x86_64 and ARM64 ISO images.',
+  };
+
+  const releases = normalizeGitHubReleases([REAL_ALPHA_RELEASE_PAYLOAD, dualArchPayload]);
+  assert.equal(releases.length, 2);
+  const v2 = releases[0];
+  assert.equal(v2.tagName, 'v2.0.0-alpha');
+  assert.deepEqual(v2.supportedArchitectures, ['x86_64', 'arm64']);
+  // x86_64 must be ordered first despite GitHub returning arm64 first alphabetically
+  assert.equal(v2.isoAssets[0].name, 'ZonderqOS-x86_64.iso');
+  assert.equal(v2.isoAssets[1].name, 'ZonderqOS-arm64.iso');
+  assert.equal(v2.primaryIsoAsset?.name, 'ZonderqOS-x86_64.iso');
+  assert.equal(v2.x64IsoAsset?.name, 'ZonderqOS-x86_64.iso');
+  assert.equal(v2.arm64IsoAsset?.name, 'ZonderqOS-arm64.iso');
+  assert.equal(v2.totalIsoDownloads, 10);
+
+  const stats = computeReleaseDashboardStats(releases);
+  assert.equal(stats.availableIsoImagesCount, 3);
+  assert.equal(stats.totalIsoDownloads, 11);
+  const v2Breakdown = stats.downloadsByVersion.find((v) => v.tagName === 'v2.0.0-alpha');
+  assert.deepEqual(v2Breakdown?.architectures, ['x86_64', 'arm64']);
+  assert.deepEqual(v2Breakdown?.isoAssetNames, ['ZonderqOS-x86_64.iso', 'ZonderqOS-arm64.iso']);
+  assert.equal(v2Breakdown?.x64IsoDownloads, 7);
+  assert.equal(v2Breakdown?.arm64IsoDownloads, 3);
+
+  const vmDetected = detectVmPackageAssets(v2.assets);
+  assert.equal(vmDetected.x64IsoAsset?.name, 'ZonderqOS-x86_64.iso');
+  assert.equal(vmDetected.arm64IsoAsset?.name, 'ZonderqOS-arm64.iso');
+  assert.equal(vmDetected.allIsoAssets.length, 2);
 });
 
 test('100% English language audit passes across all data catalogs, snapshots, and HTML metadata', () => {

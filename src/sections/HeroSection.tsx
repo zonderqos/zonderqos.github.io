@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/Button';
 import { uiText } from '@/data/i18n';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { useReleases } from '@/hooks/useReleases';
+import { formatArchitectureLabel } from '@/lib/releaseFormatters';
 
 export function HeroSection(): React.ReactElement {
   const reducedMotion = useReducedMotion();
@@ -26,7 +27,7 @@ export function HeroSection(): React.ReactElement {
   const [spotlight, setSpotlight] = useState<{ x: number; y: number }>({ x: 50, y: 35 });
 
   const latestRelease = stats.latestDownloadableRelease;
-  const primaryIso = latestRelease?.primaryIsoAsset ?? null;
+  const latestIsoAssets = latestRelease?.isoAssets ?? [];
 
   const handleMouseMove = (event: React.MouseEvent<HTMLElement>) => {
     if (reducedMotion) return;
@@ -132,8 +133,12 @@ export function HeroSection(): React.ReactElement {
                     </span>
                   </div>
                   <p className="zq-text-secondary mt-0.5 text-xs">
-                    {latestRelease && primaryIso
-                      ? `Latest Published Release: ${latestRelease.name} (${latestRelease.tagName}) • Asset: ${primaryIso.name} (${primaryIso.sizeFormatted.combined}) • Cumulative ISO Downloads: ${stats.totalIsoDownloads.toLocaleString('en-US')}`
+                    {latestRelease && latestIsoAssets.length > 0
+                      ? `Latest Published Release: ${latestRelease.name} (${latestRelease.tagName}) • ISOs: ${latestIsoAssets
+                          .map((iso) => `${iso.name} (${iso.sizeFormatted.mb})`)
+                          .join(
+                            ' • ',
+                          )} • Cumulative ISO Downloads: ${stats.totalIsoDownloads.toLocaleString('en-US')}`
                       : uiText.hero.alphaCompletedCardDetail}
                   </p>
                 </div>
@@ -147,20 +152,24 @@ export function HeroSection(): React.ReactElement {
             </div>
           </motion.div>
 
-          {/* CTA Buttons (With Direct Official ISO Download Shortcut + Release Dashboard + Features + GitHub) */}
+          {/* CTA Buttons (Direct Official ISO Downloads for All Architectures + Release Dashboard + Features + GitHub) */}
           <motion.div
             initial={reducedMotion ? false : { opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.45, delay: 0.34 }}
             className="mt-8 flex flex-wrap items-center justify-center gap-3.5"
           >
-            {primaryIso ? (
-              <Button href={primaryIso.browserDownloadUrl} variant="primary" size="lg">
-                <Download className="h-4 w-4" />
-                <span>
-                  Download ISO ({primaryIso.name} • {primaryIso.sizeFormatted.mb})
-                </span>
-              </Button>
+            {latestIsoAssets.length > 0 ? (
+              latestIsoAssets.map((iso) => (
+                <Button key={iso.id} href={iso.browserDownloadUrl} variant="primary" size="lg">
+                  <Download className="h-4 w-4" />
+                  <span>
+                    Download{' '}
+                    {iso.architecture ? `${formatArchitectureLabel(iso.architecture)} ` : ''}
+                    ISO ({iso.name} • {iso.sizeFormatted.mb})
+                  </span>
+                </Button>
+              ))
             ) : (
               <Button href="#downloads" variant="primary" size="lg">
                 <Download className="h-4 w-4" />

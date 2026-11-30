@@ -3,6 +3,7 @@ import type {
   DualSizeFormatted,
   GitHubReleaseAssetRaw,
   GitHubReleaseRaw,
+  IsoArchitecture,
   NormalizedRelease,
   NormalizedReleaseAsset,
   ReleaseChannelClassification,
@@ -36,6 +37,32 @@ export function extractSha256Digest(digest?: string | null): string | null {
     return trimmed.toLowerCase();
   }
   return null;
+}
+
+export function detectAssetArchitecture(name: string, isIso = false): IsoArchitecture | null {
+  if (/(arm64|aarch64)/i.test(name)) {
+    return 'arm64';
+  }
+  if (/(x86_64|x64|amd64)/i.test(name)) {
+    return 'x86_64';
+  }
+  if (isIso) {
+    return 'x86_64';
+  }
+  return null;
+}
+
+export function formatArchitectureLabel(arch: IsoArchitecture | null): string {
+  if (arch === 'x86_64') return 'x86_64';
+  if (arch === 'arm64') return 'ARM64';
+  return 'Multi-Arch';
+}
+
+export function formatSupportedArchitectures(
+  architectures: ReadonlyArray<IsoArchitecture>,
+): string {
+  if (architectures.length === 0) return 'N/A';
+  return architectures.map((a) => formatArchitectureLabel(a)).join(' & ');
 }
 
 export function getFileExtension(filename: string): string {
@@ -125,6 +152,7 @@ export function normalizeReleaseAsset(
       : 'application/octet-stream';
   const category = classifyAssetType(name, contentType);
   const isIso = category === 'Bootable ISO';
+  const architecture = detectAssetArchitecture(name, isIso);
   const sizeBytes = typeof raw.size === 'number' && raw.size >= 0 ? raw.size : 0;
   const downloadCount =
     typeof raw.download_count === 'number' && raw.download_count >= 0 ? raw.download_count : 0;
@@ -138,6 +166,7 @@ export function normalizeReleaseAsset(
     extension: extension || 'binary',
     category,
     isIso,
+    architecture,
     contentType,
     state: typeof raw.state === 'string' ? raw.state : 'uploaded',
     sizeBytes,
@@ -155,6 +184,12 @@ export function normalizeReleaseAsset(
         ? raw.uploader.html_url
         : 'https://github.com/dwierzbicki11',
   };
+}
+
+function getIsoSortRank(arch: IsoArchitecture | null): number {
+  if (arch === 'x86_64') return 0;
+  if (arch === 'arm64') return 1;
+  return 2;
 }
 
 export function normalizeGitHubReleases(rawInput: unknown): NormalizedRelease[] {
@@ -195,8 +230,18 @@ export function normalizeGitHubReleases(rawInput: unknown): NormalizedRelease[] 
       }
     }
 
-    const isoAssets = assets.filter((a) => a.isIso);
-    const primaryIsoAsset = isoAssets[0] ?? null;
+    const isoAssets = assets
+      .filter((a) => a.isIso)
+      .sort((a, b) => getIsoSortRank(a.architecture) - getIsoSortRank(b.architecture));
+
+    const x64IsoAsset = isoAssets.find((a) => a.architecture === 'x86_64') ?? null;
+    const arm64IsoAsset = isoAssets.find((a) => a.architecture === 'arm64') ?? null;
+    const primaryIsoAsset = x64IsoAsset ?? arm64IsoAsset ?? isoAssets[0] ?? null;
+
+    const supportedArchitectures: IsoArchitecture[] = [];
+    if (x64IsoAsset) supportedArchitectures.push('x86_64');
+    if (arm64IsoAsset) supportedArchitectures.push('arm64');
+
     const totalAssetDownloads = assets.reduce((sum, a) => sum + a.downloadCount, 0);
     const totalIsoDownloads = isoAssets.reduce((sum, a) => sum + a.downloadCount, 0);
     const hasSignedSignatureAsset = assets.some((a) => a.category === 'Signature');
@@ -242,7 +287,10 @@ export function normalizeGitHubReleases(rawInput: unknown): NormalizedRelease[] 
       bodyMarkdown,
       assets,
       isoAssets,
+      x64IsoAsset,
+      arm64IsoAsset,
       primaryIsoAsset,
+      supportedArchitectures,
       totalAssetDownloads,
       totalIsoDownloads,
       hasSignedSignatureAsset,
@@ -262,7 +310,7 @@ export function computeReleaseDashboardStats(
   const availableIsoImagesCount = releases.reduce((sum, r) => sum + r.isoAssets.length, 0);
 
   const latestPublishedRelease = releases[0] ?? null;
-  const latestDownloadableRelease = releases.find((r) => r.primaryIsoAsset !== null) ?? null;
+  const latestDownloadableRelease = releases.find((r) => r.isoAssets.length > 0) ?? null;
   const latestReleaseIsoDownloads = latestDownloadableRelease
     ? latestDownloadableRelease.totalIsoDownloads
     : 0;
@@ -289,6 +337,22 @@ export function computeReleaseDashboardStats(
     const metric = totalIsoDownloads > 0 ? r.totalIsoDownloads : r.totalAssetDownloads;
     const sharePercentage = denominator > 0 ? Number(((metric / denominator) * 100).toFixed(1)) : 0;
 
+    const x64IsoDownloads = r.isoAssets
+      .filter((a) => a.architecture === 'x86_64')
+      .reduce((sum, a) => sum + a.downloadCount, 0);
+    const arm64IsoDownloads = r.isoAssets
+      .filter((a) => a.architecture === 'arm64')
+      .reduce((sum, a) => sum + a.downloadCount, 0);
+
+    const isoAssetNames = r.isoAssets.map((a) => a.name);
+    const combinedIsoNames = isoAssetNames.length > 0 ? isoAssetNames.join(' + ') : null;
+    const combinedIsoSizes =
+      r.isoAssets.length > 1
+        ? r.isoAssets
+            .map((a) => `${formatArchitectureLabel(a.architecture)}: ${a.sizeFormatted.mb}`)
+            .join(' • ')
+        : (r.primaryIsoAsset?.sizeFormatted.combined ?? null);
+
     return {
       releaseId: r.id,
       tagName: r.tagName,
@@ -296,11 +360,15 @@ export function computeReleaseDashboardStats(
       channel: r.channel,
       isGitHubPrerelease: r.isGitHubPrerelease,
       isoDownloads: r.totalIsoDownloads,
+      x64IsoDownloads,
+      arm64IsoDownloads,
       totalDownloads: r.totalAssetDownloads,
       sharePercentage,
       publishedAt: r.publishedAt,
-      primaryIsoName: r.primaryIsoAsset?.name ?? null,
-      primaryIsoSize: r.primaryIsoAsset?.sizeFormatted.combined ?? null,
+      architectures: r.supportedArchitectures,
+      isoAssetNames,
+      primaryIsoName: combinedIsoNames,
+      primaryIsoSize: combinedIsoSizes,
     };
   });
 

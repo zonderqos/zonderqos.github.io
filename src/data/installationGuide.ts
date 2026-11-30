@@ -10,8 +10,9 @@ import type {
 export const recommendedVmSpecsData: VmSpecRow[] = [
   {
     setting: 'Architecture',
-    value: 'x86_64',
-    notes: '64-bit Intel/AMD (Cosmos Kernel Gen3 NativeAOT ELF target)',
+    value: 'x86_64 & ARM64 (aarch64)',
+    notes:
+      'Dual-architecture Cosmos Kernel Gen3 NativeAOT ISOs: ZonderqOS-x86_64.iso for Intel/AMD and ZonderqOS-arm64.iso for ARM64 UEFI / Apple Silicon',
   },
   {
     setting: 'OS Type',
@@ -123,8 +124,8 @@ export const hostOsProfilesData: HostOsProfile[] = [
       'Primary development and CI verification host OS with native KVM hardware acceleration, sfdisk, and mkfs.vfat.',
     badge: 'Recommended Native Host',
     architectureNote:
-      'Supports full hardware virtualization (-accel kvm) on x86_64 Linux hosts as well as deterministic software emulation (-accel tcg). Select your Linux distribution below for tailored package manager commands.',
-    sha256VerifyCmd: 'sha256sum ZonderqOS.iso',
+      'Supports both ZonderqOS-x86_64.iso (native KVM on x86_64 hosts or TCG) and ZonderqOS-arm64.iso (qemu-system-aarch64 with AAVMF UEFI firmware). Select your Linux distribution below for tailored package manager commands.',
+    sha256VerifyCmd: 'sha256sum ZonderqOS-x86_64.iso ZonderqOS-arm64.iso',
     diskPrepTitle: 'Linux Universal ZONDERQDATA Disk Image Creation (sfdisk + mkfs.vfat)',
     diskPrepSummary:
       'Works across Ubuntu, Debian, Kali, Arch, Fedora, and openSUSE. Creates a 2 GiB image with an MBR type 0x0C (FAT32 LBA) partition starting at sector 2048 labeled ZONDERQDATA:',
@@ -144,7 +145,7 @@ export const hostOsProfilesData: HostOsProfile[] = [
     badge: 'PowerShell / DiskPart / WSL2',
     architectureNote:
       'On Windows, you can prepare the required MBR FAT32 ZONDERQDATA virtual disk either natively with DiskPart (creating a 2048 MB .vhd file that VirtualBox attaches directly or converts to .vdi/.vmdk) or inside WSL2 (Ubuntu on Windows).',
-    sha256VerifyCmd: 'Get-FileHash .\\ZonderqOS.iso -Algorithm SHA256',
+    sha256VerifyCmd: 'Get-FileHash .\\ZonderqOS-x86_64.iso -Algorithm SHA256',
     diskPrepTitle: 'Windows Native ZONDERQDATA Virtual Disk Creation (PowerShell + DiskPart VHD)',
     diskPrepSummary:
       'Run in an Administrator PowerShell terminal to create a 2048 MB fixed VHD with an MBR partition table and a primary FAT32 partition labeled ZONDERQDATA:',
@@ -169,11 +170,11 @@ export const hostOsProfilesData: HostOsProfile[] = [
     name: 'macOS / MacBook (Apple Silicon & Intel)',
     shortName: 'macOS / MacBook',
     subtitle:
-      'Run ZonderqOS on Apple Silicon MacBooks (M1 / M2 / M3 / M4) via QEMU x86_64 TCG emulation or UTM, or on Intel MacBooks via HVF, VirtualBox, or VMware Fusion.',
+      'Run ZonderqOS on Apple Silicon MacBooks (M1 / M2 / M3 / M4) with native ARM64 (ZonderqOS-arm64.iso) or x86_64 emulation (ZonderqOS-x86_64.iso) via QEMU or UTM, and on Intel MacBooks via HVF, VirtualBox, or VMware Fusion.',
     badge: 'Apple Silicon M1–M4 & Intel Mac',
     architectureNote:
-      'IMPORTANT FOR APPLE SILICON (M1/M2/M3/M4): Because the published ZonderqOS Alpha ISO (v1.0.0-alfa) is compiled for x86_64, Apple Silicon MacBooks must use x86_64 CPU emulation (QEMU -accel tcg or UTM "Emulate → x86_64" mode). Intel MacBooks can use native hardware virtualization (-accel hvf, VirtualBox, or VMware Fusion).',
-    sha256VerifyCmd: 'shasum -a 256 ZonderqOS.iso',
+      'DUAL-ARCHITECTURE SUPPORT FOR MACBOOK: Apple Silicon MacBooks (M1/M2/M3/M4) can download ZonderqOS-arm64.iso for ARM64 QEMU/UTM (qemu-system-aarch64 -M virt) OR run ZonderqOS-x86_64.iso using x86_64 emulation (QEMU -accel tcg or UTM "Emulate → x86_64"). Intel MacBooks should use ZonderqOS-x86_64.iso with native virtualization (-accel hvf, VirtualBox, or VMware Fusion).',
+    sha256VerifyCmd: 'shasum -a 256 ZonderqOS-arm64.iso ZonderqOS-x86_64.iso',
     diskPrepTitle: 'macOS Native ZONDERQDATA Disk Image Creation (hdiutil MBRSPUD)',
     diskPrepSummary:
       'macOS includes built-in hdiutil support for creating an MBR-partitioned ("MBRSPUD") FAT32 disk image labeled ZONDERQDATA without requiring Linux sfdisk:',
@@ -524,20 +525,30 @@ export const platformGuidesData: PlatformGuide[] = [
         },
         {
           stepNumber: 3,
-          title: 'Launch ZonderqOS in QEMU (TCG or KVM) with ICH9 AHCI and xHCI USB Mouse',
+          title: 'Launch ZonderqOS in QEMU (x86_64 or ARM64) with AHCI/VirtIO & UEFI',
           description:
-            'Boot ZonderqOS using the repository-tested flags (you can replace -accel tcg with -accel kvm on x86_64 Linux machines with /dev/kvm enabled):',
+            'Boot ZonderqOS-x86_64.iso using the repository-tested q35 flags (replace -accel tcg with -accel kvm on x86_64 Linux with /dev/kvm), or boot ZonderqOS-arm64.iso with qemu-system-aarch64 + AAVMF UEFI firmware:',
           shellLabel: 'bash (Linux)',
           commands: [
+            '# Option A — x86_64 ISO (ZonderqOS-x86_64.iso):',
             'qemu-system-x86_64 \\',
             '  -M q35 -accel tcg -cpu Nehalem -smp 1 -m 2048M \\',
             '  -vga std \\',
-            '  -drive "file=ZonderqOS.iso,if=none,id=cosmoscd,format=raw,readonly=on" \\',
+            '  -drive "file=ZonderqOS-x86_64.iso,if=none,id=cosmoscd,format=raw,readonly=on" \\',
             '  -device ide-cd,drive=cosmoscd,bootindex=0 -boot d \\',
             '  -device ich9-ahci,id=ahci0 \\',
             '  -drive "file=zonderqdata.img,if=none,id=ahcidisk0,format=raw,cache=directsync" \\',
             '  -device ide-hd,drive=ahcidisk0,bus=ahci0.0 \\',
             '  -device qemu-xhci,id=xhci -device usb-mouse,bus=xhci.0 \\',
+            '  -serial stdio -no-reboot',
+            '',
+            '# Option B — ARM64 ISO (ZonderqOS-arm64.iso — requires qemu-system-arm + qemu-efi-aarch64):',
+            'qemu-system-aarch64 \\',
+            '  -M virt -cpu cortex-a72 -smp 1 -m 2048M \\',
+            '  -bios /usr/share/AAVMF/AAVMF_CODE.fd \\',
+            '  -device ramfb -device qemu-xhci -device usb-kbd -device usb-mouse \\',
+            '  -cdrom ZonderqOS-arm64.iso \\',
+            '  -drive "file=zonderqdata.img,if=virtio,format=raw" \\',
             '  -serial stdio -no-reboot',
           ],
         },
@@ -594,15 +605,25 @@ export const platformGuidesData: PlatformGuide[] = [
         },
         {
           stepNumber: 3,
-          title: 'Boot ZonderqOS in QEMU on MacBook (Apple Silicon TCG or Intel HVF)',
+          title: 'Boot ZonderqOS in QEMU on MacBook (ARM64 Native or x86_64 Emulation)',
           description:
-            'Run qemu-system-x86_64 on macOS. On Apple Silicon (M1/M2/M3/M4), -accel tcg emulates x86_64 cleanly; on Intel MacBooks, you can also use -accel hvf:',
+            'On Apple Silicon MacBooks (M1–M4), boot ZonderqOS-arm64.iso with qemu-system-aarch64 (or emulate ZonderqOS-x86_64.iso with -accel tcg). On Intel MacBooks, run qemu-system-x86_64 with -accel hvf or -accel tcg:',
           shellLabel: 'zsh (macOS Terminal)',
           commands: [
+            '# Option A — ARM64 ISO on Apple Silicon (ZonderqOS-arm64.iso):',
+            'qemu-system-aarch64 \\',
+            '  -M virt -cpu cortex-a72 -smp 1 -m 2048M \\',
+            '  -bios "$(brew --prefix qemu)/share/qemu/edk2-aarch64-code.fd" \\',
+            '  -device ramfb -device qemu-xhci -device usb-kbd -device usb-mouse \\',
+            '  -cdrom ZonderqOS-arm64.iso \\',
+            '  -drive "file=zonderqdata.img,if=virtio,format=raw" \\',
+            '  -serial stdio -no-reboot',
+            '',
+            '# Option B — x86_64 ISO (ZonderqOS-x86_64.iso):',
             'qemu-system-x86_64 \\',
             '  -M q35 -accel tcg -cpu Nehalem -smp 1 -m 2048M \\',
             '  -vga std \\',
-            '  -drive "file=ZonderqOS.iso,if=none,id=cosmoscd,format=raw,readonly=on" \\',
+            '  -drive "file=ZonderqOS-x86_64.iso,if=none,id=cosmoscd,format=raw,readonly=on" \\',
             '  -device ide-cd,drive=cosmoscd,bootindex=0 -boot d \\',
             '  -device ich9-ahci,id=ahci0 \\',
             '  -drive "file=zonderqdata.img,if=none,id=ahcidisk0,format=raw,cache=directsync" \\',
@@ -615,7 +636,7 @@ export const platformGuidesData: PlatformGuide[] = [
           stepNumber: 4,
           title: 'Alternative for MacBook GUI Users: Running in UTM.app (Apple Silicon & Intel)',
           description:
-            'In UTM on macOS: click "Create a New Virtual Machine" → "Emulate" (do NOT choose Virtualize on Apple Silicon) → "Other" → select ZonderqOS.iso as Boot ISO Image → set Architecture: x86_64, System: Standard PC (Q35 + ICH9, 2009), CPU: Nehalem (1 core), Memory: 2048 MB → under Drives, import your zonderqdata.img on the SATA interface → start the VM and select Entry 3 ("/ZonderqOS Recovery ISO") in Limine.',
+            'In UTM on macOS: for ZonderqOS-arm64.iso on Apple Silicon, choose "Emulate" or "Virtualize" → "Other" → Architecture: ARM64 (aarch64) with UEFI boot enabled. For ZonderqOS-x86_64.iso on Apple Silicon, choose "Emulate" → "Other" → Architecture: x86_64, System: Standard PC (Q35 + ICH9), CPU: Nehalem (1 core), Memory: 2048 MB → attach zonderqdata.img and select Entry 3 ("/ZonderqOS Recovery ISO") in Limine.',
         },
       ],
     },
@@ -769,13 +790,13 @@ export const vmTroubleshootingData: TroubleshootingItem[] = [
   },
   {
     id: 'trouble-apple-silicon-arm64',
-    symptom:
-      'MacBook Apple Silicon (M1 / M2 / M3 / M4): VM fails to boot when using "Virtualize" mode',
+    symptom: 'MacBook Apple Silicon (M1 / M2 / M3 / M4): ISO architecture mismatch in UTM or QEMU',
     cause:
-      'Apple Virtualization.framework only virtualizes ARM64 operating systems, whereas the published ZonderqOS Alpha ISO (v1.0.0-alfa) is compiled for x86_64.',
+      'Booting ZonderqOS-x86_64.iso inside an ARM64 virtual machine (or booting ZonderqOS-arm64.iso inside an x86_64 q35 virtual machine) causes UEFI to reject the mismatched EFI binary.',
     solution:
-      'On Apple Silicon MacBooks, use QEMU x86_64 software emulation (qemu-system-x86_64 -M q35 -accel tcg -cpu Nehalem) or select "Emulate → x86_64" when creating the VM in UTM.app.',
-    commandHint: 'qemu-system-x86_64 -M q35 -accel tcg -cpu Nehalem -smp 1 -m 2048M',
+      'Match the ISO to your VM architecture: use ZonderqOS-arm64.iso with qemu-system-aarch64 (-M virt + edk2-aarch64-code.fd) / UTM ARM64, OR use ZonderqOS-x86_64.iso with qemu-system-x86_64 (-accel tcg) / UTM "Emulate → x86_64".',
+    commandHint:
+      'qemu-system-aarch64 -M virt -cpu cortex-a72 -smp 1 -m 2048M -cdrom ZonderqOS-arm64.iso',
   },
   {
     id: 'trouble-black-screen',
