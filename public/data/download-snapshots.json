@@ -1,7 +1,7 @@
 {
   "repository": "dwierzbicki11/ZOnderqOS",
   "schemaVersion": 1,
-  "lastUpdated": "2026-12-11T09:00:44Z",
+  "lastUpdated": "2026-12-12T05:30:58Z",
   "note": "Real timestamped observations of cumulative GitHub Releases asset download counters collected via GitHub Actions. No synthetic historical data points are fabricated.",
   "snapshots": [
     {
@@ -205,6 +205,17 @@
       "totalAssetDownloads": 8,
       "perRelease": {
         "v2.1.0-alpha": 0,
+        "v2.0.0-alpha": 5,
+        "v1.0.0-alfa": 3
+      }
+    },
+    {
+      "timestamp": "2026-12-12T05:30:58Z",
+      "totalIsoDownloads": 10,
+      "totalAssetDownloads": 19,
+      "perRelease": {
+        "ota-test-3122": 0,
+        "v2.1.0-alpha": 2,
         "v2.0.0-alpha": 5,
         "v1.0.0-alfa": 3
       }
